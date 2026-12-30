@@ -37,4 +37,8 @@ void execute_command(void);
 void apply_redirections(CMD *cmd);
 void execute_pipeline(void);
 void run_command(void);
+void execute_indexer(CMD *cmd);
+int is_builtin(CMD *cmd);
+int execute_builtin(CMD *cmd);
+void execute_pbackup(CMD *cmd);
 #endif

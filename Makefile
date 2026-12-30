@@ -1,13 +1,13 @@
 # Compilador e flags
 CC = gcc
-CFLAGS = -Wall -g
-LDFLAGS = -lreadline
+CFLAGS = -Wall -Wextra -pedantic -pthread -std=c11 -D_DEFAULT_SOURCE -g
+LDFLAGS = -lreadline -pthread
 
 # Nome do executável final
 TARGET = parse
 
 # Ficheiros de código fonte e objetos
-SRCS = main.c parse.c executor.c redirect.c pipeline.c run.c builtins.c signals.c
+SRCS = main.c parse.c executor.c redirect.c pipeline.c run.c builtins.c indexer.c pbackup.c
 OBJS = $(SRCS:.c=.o)
 HEADERS = header.h
 

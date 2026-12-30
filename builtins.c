@@ -17,6 +17,8 @@ int is_builtin(CMD *cmd) {
         strcmp(cmd->name, "exit") == 0 ||
         strcmp(cmd->name, "history") == 0 ||
         strcmp(cmd->name, "echo") == 0 ||
+        strcmp(cmd->name, "indexer") == 0 ||
+        strcmp(cmd->name, "pbackup") == 0 ||
         strcmp(cmd->name, "help") == 0) {
         return 1; // É um comando built-in
     }
@@ -36,6 +38,7 @@ void cd(char **argv) {
 }
 
 void pwd(char **argv) {
+    (void)argv;
 
     char *cwd = malloc(sizeof(char) * PATH_MAX); // Aloca memória para armazenar o caminho atual
     if (cwd == NULL) {
@@ -61,11 +64,13 @@ void echo(char **argv) {
 }
 
 void exit_shell(char **argv) {
+    (void)argv;
 
     exit(0);
 }
 
 void history(char **argv) {
+    (void)argv;
     HIST_ENTRY **list = history_list();
     if (list == NULL) {
         return;
@@ -77,6 +82,7 @@ void history(char **argv) {
 }
 
 void help(char **argv) {
+    (void)argv;
     
     printf("Comandos disponíveis:\n");
     printf("cd, pwd, exit, history, echo, help\n");
@@ -109,6 +115,14 @@ int execute_builtin(CMD *cmd) {
     }
     if (strcmp(cmd->name, "help") == 0) {
         help(cmd->argv);
+        return 1;
+    }
+    if (strcmp(cmd->name, "indexer") == 0) {
+        execute_indexer(cmd);
+        return 1;
+    }
+    if (strcmp(cmd->name, "pbackup") == 0) {
+        execute_pbackup(cmd);
         return 1;
     }
 
