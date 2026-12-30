@@ -37,4 +37,5 @@ void execute_command(void);
 void apply_redirections(CMD *cmd);
 void execute_pipeline(void);
 void run_command(void);
+void execute_indexer(CMD *cmd);
 #endif

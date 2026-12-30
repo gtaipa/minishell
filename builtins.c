@@ -17,6 +17,7 @@ int is_builtin(CMD *cmd) {
         strcmp(cmd->name, "exit") == 0 ||
         strcmp(cmd->name, "history") == 0 ||
         strcmp(cmd->name, "echo") == 0 ||
+        strcmp(cmd->name, "indexer") == 0 ||
         strcmp(cmd->name, "help") == 0) {
         return 1; // É um comando built-in
     }
@@ -109,6 +110,10 @@ int execute_builtin(CMD *cmd) {
     }
     if (strcmp(cmd->name, "help") == 0) {
         help(cmd->argv);
+        return 1;
+    }
+    if (strcmp(cmd->name, "indexer") == 0) {
+        execute_indexer(cmd);
         return 1;
     }
 
