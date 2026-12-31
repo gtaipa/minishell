@@ -1,6 +1,6 @@
 # Compilador e flags
 CC = gcc
-CFLAGS = -Wall -g
+CFLAGS = -Wall -g -pthread
 LDFLAGS = -lreadline
 
 # Nome do executável final
