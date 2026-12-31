@@ -24,6 +24,7 @@ int num_ext = 0;
 char entradas[MAX_ENTRADAS][512];	// entradas da pasta inicial (o trabalho a dividir)
 int num_entradas = 0;
 int num_threads = 1;
+char pasta_inicial[256];			// pasta a indexar (copia do argumento)
 
 sem_t sem;				// semaforo que protege os contadores (seccao critica)
 
@@ -110,23 +111,14 @@ void *tarefa_indexer(void *arg) {
 	return NULL;
 }
 
-// comando: indexer <diretoria> [-t num_threads]
-void execute_indexer(CMD *cmd) {
+// thread principal do indexer: divide o trabalho, espera pelas threads e imprime o relatorio
+void *tarefa_principal(void *arg) {
 	pthread_t tid[MAX_THREADS];
 	DIR *dir;
 	struct dirent *entrada;
 	long i;
 
-	if (cmd->argv[1] == NULL) {
-		fprintf(stderr, "Uso: indexer <diretoria> [-t num_threads]\n");
-		return;
-	}
-
-	num_threads = 1;
-	if (cmd->argv[2] != NULL && strcmp(cmd->argv[2], "-t") == 0 && cmd->argv[3] != NULL)
-		num_threads = atoi(cmd->argv[3]);
-	if (num_threads < 1 || num_threads > MAX_THREADS)
-		num_threads = 1;
+	(void) arg;
 
 	total_ficheiros = 0;
 	total_pastas = 0;
@@ -135,15 +127,15 @@ void execute_indexer(CMD *cmd) {
 	num_entradas = 0;
 
 	// guarda as entradas da pasta inicial, para as dividir pelas threads
-	dir = opendir(cmd->argv[1]);
+	dir = opendir(pasta_inicial);
 	if (dir == NULL) {
 		perror("Erro no opendir");
-		return;
+		return NULL;
 	}
 	while ((entrada = readdir(dir)) != NULL && num_entradas < MAX_ENTRADAS) {
 		if (strcmp(entrada->d_name, ".") == 0 || strcmp(entrada->d_name, "..") == 0)
 			continue;
-		snprintf(entradas[num_entradas], 512, "%s/%s", cmd->argv[1], entrada->d_name);
+		snprintf(entradas[num_entradas], 512, "%s/%s", pasta_inicial, entrada->d_name);
 		num_entradas++;
 	}
 	if (closedir(dir) == -1)
@@ -151,7 +143,7 @@ void execute_indexer(CMD *cmd) {
 
 	if (sem_init(&sem, 0, 1) == -1) {		// semaforo a 1: so uma thread de cada vez
 		perror("Erro no sem_init");
-		return;
+		return NULL;
 	}
 
 	for (i = 0; i < num_threads; i++) {
@@ -166,10 +158,40 @@ void execute_indexer(CMD *cmd) {
 
 	sem_destroy(&sem);
 
+	printf("\n=== Relatorio do indexer: %s ===\n", pasta_inicial);
 	printf("Pastas: %ld\n", total_pastas);
 	printf("Ficheiros: %ld\n", total_ficheiros);
 	printf("Tamanho total: %lld bytes\n", total_bytes);
 	printf("Ficheiros por extensao:\n");
 	for (i = 0; i < num_ext; i++)
 		printf("  %-15s %ld\n", extensoes[i], conta_ext[i]);
+
+	return NULL;
+}
+
+// comando: indexer <diretoria> [-t num_threads]
+// corre em background: lanca a thread principal e volta logo ao prompt
+void execute_indexer(CMD *cmd) {
+	pthread_t principal;
+
+	if (cmd->argv[1] == NULL) {
+		fprintf(stderr, "Uso: indexer <diretoria> [-t num_threads]\n");
+		return;
+	}
+
+	num_threads = 1;
+	if (cmd->argv[2] != NULL && strcmp(cmd->argv[2], "-t") == 0 && cmd->argv[3] != NULL)
+		num_threads = atoi(cmd->argv[3]);
+	if (num_threads < 1 || num_threads > MAX_THREADS)
+		num_threads = 1;
+
+	// copia o caminho, porque a lista de comandos e libertada a seguir
+	snprintf(pasta_inicial, sizeof(pasta_inicial), "%s", cmd->argv[1]);
+
+	if (pthread_create(&principal, NULL, tarefa_principal, NULL) != 0) {
+		fprintf(stderr, "Erro na criacao da thread\n");
+		return;
+	}
+	pthread_detach(principal);		// ninguem faz join: liberta-se sozinha quando acabar
+	printf("indexer a correr em background...\n");
 }
