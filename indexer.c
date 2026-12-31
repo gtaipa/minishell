@@ -7,8 +7,9 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <pthread.h>
+#include <semaphore.h>
 
-#define MAX_EXT 100				// numero maximo de extensoes diferentes
+#define MAX_EXT 1000				// numero maximo de extensoes diferentes
 #define MAX_THREADS 16				// numero maximo de threads
 #define MAX_ENTRADAS 1000			// numero maximo de entradas na pasta inicial
 
@@ -23,6 +24,8 @@ int num_ext = 0;
 char entradas[MAX_ENTRADAS][512];	// entradas da pasta inicial (o trabalho a dividir)
 int num_entradas = 0;
 int num_threads = 1;
+
+sem_t sem;				// semaforo que protege os contadores (seccao critica)
 
 void percorrer_pasta(const char *pasta);
 
@@ -59,13 +62,17 @@ void processar_entrada(const char *caminho) {
 	}
 
 	if (S_ISDIR(info.st_mode)) {
+		sem_wait(&sem);
 		total_pastas++;
+		sem_post(&sem);
 		percorrer_pasta(caminho);
 	}
 	else if (S_ISREG(info.st_mode)) {
+		sem_wait(&sem);
 		total_ficheiros++;
 		total_bytes += info.st_size;
 		contar_extensao(strrchr(caminho, '/') + 1);	// so o nome, sem a pasta
+		sem_post(&sem);
 	}
 }
 
@@ -142,6 +149,11 @@ void execute_indexer(CMD *cmd) {
 	if (closedir(dir) == -1)
 		perror("Erro no closedir");
 
+	if (sem_init(&sem, 0, 1) == -1) {		// semaforo a 1: so uma thread de cada vez
+		perror("Erro no sem_init");
+		return;
+	}
+
 	for (i = 0; i < num_threads; i++) {
 		if (pthread_create(&tid[i], NULL, tarefa_indexer, (void *) i) != 0) {
 			fprintf(stderr, "Erro na criacao da thread\n");
@@ -151,6 +163,8 @@ void execute_indexer(CMD *cmd) {
 	}
 	for (i = 0; i < num_threads; i++)
 		pthread_join(tid[i], NULL);
+
+	sem_destroy(&sem);
 
 	printf("Pastas: %ld\n", total_pastas);
 	printf("Ficheiros: %ld\n", total_ficheiros);
